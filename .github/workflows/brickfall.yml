@@ -9,17 +9,17 @@ name: Generate contribution brickfall
 # Palettes are no longer pre-resolved in this repo (that path only knew
 # Halloween). contrib-tetris@v1 gets `palette: auto` and applies its own
 # catalog, including the dual-holiday fade when a Chinese festival and a
-# Western holiday share a UTC day.
+# Western holiday share a day. Days are America/Chicago days (timezone input).
 #
 #   On the current moving v1 tag (v1.5.0, 2026-11-16): halloween, christmas,
 #   newyear, lunarnewyear, and valentine, including the dual-holiday fade.
 #   Mid-Autumn is only on a local unreleased branch; auto will pick it up
 #   once that palette is released and v1 moves.
 #
-# The travel map uses the same UTC holidays as contrib-tetris, resolved by
+# The travel map uses the same holidays and the same America/Chicago day as contrib-tetris, resolved by
 # scripts/resolve_travel_palette.py: valentine (14 Feb), lunarnewyear and
 # midautumn (the same three-day windows), newyear (1 Jan), halloween
-# (31 Oct), and christmas (24-26 Dec). On a dual-holiday day the static
+# (31 Oct), and christmas (24-25 Dec). On a dual-holiday day the static
 # map uses the Chinese festival. Assets live in assets/travel-map-<name>.
 # The newyear and lunarnewyear SVGs include New Year firecracker bursts
 # over visited cities; the PNG stays static. The README embeds
@@ -29,12 +29,14 @@ name: Generate contribution brickfall
 
 on:
   schedule:
-    - cron: "7 0 * * *"    # daily, just after 00:00 UTC, so the holiday swap lands near the UTC date change
-    - cron: "17 3-23/3 * * *"  # every 3 hours after that, so same-day contributions show up within a few hours
+    - cron: "7 0 * * *"    # daily, just after 00:00 UTC
+    - cron: "7 6 * * *"    # 00:07 CST (01:07 CDT), just after midnight in Chicago during standard time
+    - cron: "7 5 * * *"    # 00:07 CDT (23:07 CST the day before), just after midnight in Chicago during daylight time
+    - cron: "17 3-23/3 * * *"  # every 3 hours, so same-day contributions show up within a few hours
   workflow_dispatch:
     inputs:
       palette:
-        description: "Palette for the tetris graph and travel map (auto = each tool's holiday catalog on the same UTC days). A concrete name uses a matching travel asset when one exists."
+        description: "Palette for the tetris graph and travel map (auto = each tool's holiday catalog on the same America/Chicago days). A concrete name uses a matching travel asset when one exists."
         type: choice
         options: [auto, default, halloween, christmas, newyear, lunarnewyear, valentine]
         default: auto
@@ -60,14 +62,15 @@ jobs:
           svg_light_path: dist/tetris-contrib.svg
           svg_dark_path: dist/tetris-contrib-dark.svg
           palette: ${{ github.event.inputs.palette || 'auto' }}
+          timezone: America/Chicago
 
       - name: Stage seasonal travel map
         env:
           REQUESTED: ${{ github.event.inputs.palette || 'auto' }}
         run: |
           set -euo pipefail
-          eval "$(python3 scripts/resolve_travel_palette.py)"
-          echo "travel palette: $PALETTE (UTC $DATE_UTC)"
+          eval "$(python3 scripts/resolve_travel_palette.py --timezone America/Chicago)"
+          echo "travel palette: $PALETTE ($TIMEZONE $DATE_LOCAL)"
           test -f "$SVG"
           test -f "$PNG"
           mkdir -p dist
